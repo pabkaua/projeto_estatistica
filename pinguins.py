@@ -55,10 +55,10 @@ print(f"Linhas depois:    {len(df)}")
 # MEDIDAS -------------------------------------------------------------------------
 VARS_NUM = ["bill_length_mm", "bill_depth_mm", "flipper_length_mm", "body_mass_g"]
 def medidas(x):
-    return pd.Series({"Média": x.mean(), "Mediana": x.median(), "DP": x.std(),
-                      "CV_pct": 100 * x.std() / x.mean(), "Mín": x.min(), "Máx": x.max()})
+    return pd.Series({"Média": x.mean(), "Mediana": x.median(), "Desvio padrão": x.std(),
+                      "CV%": 100 * x.std() / x.mean(), "Mín": x.min(), "Máx": x.max()})
 
-titulo("2.1 MEDIDAS DESCRITIVAS (TODOS JUNTOS)")
+titulo("2.1 MEDIDAS RESUMO GERAIS")
 print(df[VARS_NUM].apply(medidas).round(2))
 
 titulo("2.2 MÉDIA E DESVIO-PADRÃO POR ESPÉCIE")
@@ -74,15 +74,15 @@ titulo("2.5 CONTAGEM POR ANO")
 print(df["year"].value_counts().sort_index())
 # --------------------------------------------------------------------------------
 
-# GRÁFICOS EXPLORATÓRIOS ----------------------------------------------------------
-titulo("3.1 DISPERSÃO: NADADEIRA × MASSA CORPORAL (TODOS JUNTOS)")
+# GRÁFICOS ----------------------------------------------------------
+titulo("3.1 DISPERSÃO: NADADEIRA X MASSA CORPORAL (TODAS AS ESPECIES)")
 plt.figure(figsize=(7, 5))
 plt.scatter(df["body_mass_g"], df["flipper_length_mm"], color=AZUL, alpha=0.6)
 plt.title("Nadadeira × massa corporal — todos juntos")
 plt.xlabel("body_mass_g (g)"); plt.ylabel("flipper_length_mm (mm)")
 mostrar("01_dispersao_geral")
 
-titulo("3.2 DISPERSÃO: NADADEIRA × MASSA CORPORAL (POR ESPÉCIE)")
+titulo("3.2 DISPERSÃO: NADADEIRA X MASSA CORPORAL (POR ESPÉCIE)")
 plt.figure(figsize=(7, 5))
 sns.scatterplot(data=df, x="body_mass_g", y="flipper_length_mm",
                 hue="species", palette=CORES, alpha=0.7)
