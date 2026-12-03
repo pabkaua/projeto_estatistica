@@ -16,6 +16,7 @@ def mostrar(nome):
     plt.tight_layout()
     plt.savefig(f"figuras_py/{nome}.png", dpi=200)
     plt.show()
+    print("ARQUIVO ->", nome)
 
 # LEITURA E LIMPEZA --------------------------------------------------------------
 pd.set_option("display.max_columns", None)
@@ -133,29 +134,26 @@ titulo("3.8 MATRIZ DE DISPERSÃO (TODOS JUNTOS)")
 g = sns.pairplot(df, vars=VARS_NUM, plot_kws=dict(color=AZUL, alpha=0.5),
                  diag_kws=dict(color=AZUL))
 g.figure.suptitle("Matriz de dispersão — todos juntos", y=1.02)
-mostrar("08_pairs_geral")
+mostrar("08_dispersao_geral")
 # --------------------------------------------------------------------------------
 
 # CORRELAÇÕES E EFEITO DE AGRUPAMENTO ---------------------------------------------
 cor = df[VARS_NUM].corr()
 
-titulo("4.1 MATRIZ DE CORRELAÇÕES")
-print(cor.round(3))
-
-titulo("4.2 MAPA DE CALOR DAS CORRELAÇÕES")
+titulo("4.1 CORRELAÇÕES")
 plt.figure(figsize=(6, 5))
 sns.heatmap(cor, annot=True, fmt=".2f", cmap=sns.diverging_palette(10, 250, as_cmap=True),
             vmin=-1, vmax=1, center=0)
 plt.title("Matriz de correlações")
-mostrar("09_heatmap_cor")
+mostrar("09_correlacoes")
 
-titulo("4.3 MATRIZ DE DISPERSÃO (POR ESPÉCIE)")
+titulo("4.2 MATRIZ DE DISPERSÃO (POR ESPÉCIE)")
 g = sns.pairplot(df, vars=VARS_NUM, hue="species", palette=CORES,
                  plot_kws=dict(alpha=0.6))
 g.figure.suptitle("Matriz de dispersão — por espécie", y=1.02)
-mostrar("10_pairs_especie")
+mostrar("10_dispersao_por_especie")
 
-titulo("4.4 BILL_DEPTH × BILL_LENGTH (TODOS JUNTOS)")
+titulo("4.3 PARADOXO DE SIMPSON - BILL_DEPTH × BILL_LENGTH (TODOS JUNTOS)")
 plt.figure(figsize=(7, 5))
 sns.regplot(data=df, x="bill_length_mm", y="bill_depth_mm", ci=None,
             scatter_kws=dict(color=AZUL, alpha=0.6), line_kws=dict(color=VERMELHO))
@@ -163,12 +161,7 @@ plt.title(f"bill_depth × bill_length — todos juntos "
           f"(r = {df['bill_length_mm'].corr(df['bill_depth_mm']):.3f})")
 mostrar("11_simpson_geral")
 
-titulo("4.5 CORRELAÇÃO BILL_DEPTH × BILL_LENGTH POR ESPÉCIE")
-print(df.groupby("species").apply(
-    lambda d: round(d["bill_length_mm"].corr(d["bill_depth_mm"]), 3),
-    include_groups=False))
-
-titulo("4.6 BILL_DEPTH × BILL_LENGTH (POR ESPÉCIE; TRACEJADA = TODOS)")
+titulo("4.4 PARADOXO DE SIMPSON - BILL_DEPTH × BILL_LENGTH (POR ESPÉCIE; TRACEJADA = TODOS)")
 plt.figure(figsize=(7, 5))
 for esp, d in df.groupby("species"):
     sns.regplot(data=d, x="bill_length_mm", y="bill_depth_mm", ci=None,
@@ -177,13 +170,16 @@ sns.regplot(data=df, x="bill_length_mm", y="bill_depth_mm", ci=None, scatter=Fal
             color="black", line_kws=dict(linestyle="--"))
 plt.legend(); plt.title("bill_depth × bill_length — por espécie (tracejada: todos)")
 mostrar("12_simpson_especie")
+print(df.groupby("species").apply(
+    lambda d: round(d["bill_length_mm"].corr(d["bill_depth_mm"]), 3),
+    include_groups=False))
 # --------------------------------------------------------------------------------
 
-# MODELO INICIAL ------------------------------------------------------------------
+# MODELO INICIAL COM TODAS AS VARIAVEIS ---------------------------------------------
 TERMOS = ["bill_length_mm", "bill_depth_mm", "body_mass_g",
           "C(species)", "C(island)", "C(sex)", "C(year)"]
 
-def ajustar(termos, dados=df):
+def ajustar(termos, dados=df): # serve para remover variaveis e testar várias combinações (stepAIC)
     f = "flipper_length_mm ~ " + (" + ".join(termos) if termos else "1")
     return smf.ols(f, data=dados).fit()
 
@@ -193,7 +189,7 @@ titulo("5.1 RESUMO DO MODELO COMPLETO (TODAS AS VARIÁVEIS)")
 print(modelo_completo.summary())
 # --------------------------------------------------------------------------------
 
-# MULTICOLINEARIDADE (VIF > 10 = SEVERA) ------------------------------------------
+# ANALISE DAS VARIAVEIS REDUNDANTES (VIF) ------------------------------------------
 def vif(modelo):
     X = pd.DataFrame(modelo.model.exog, columns=modelo.model.exog_names).iloc[:, 1:]
     R = np.corrcoef(X.values, rowvar=False).reshape(X.shape[1], X.shape[1])
@@ -202,19 +198,18 @@ def vif(modelo):
 titulo("6.1 VIF DO MODELO COMPLETO")
 print(vif(modelo_completo))
 
-# >>> EDITE conforme o VIF acima. Palpite: island (quase determinada pela espécie).
-VAR_REMOVIDA = "C(island)"
+VAR_REMOVIDA = "bill_depth_mm"
 termos_sem = [t for t in TERMOS if t != VAR_REMOVIDA]
 modelo_sem = ajustar(termos_sem)
 
 titulo("6.2 VARIÁVEL REMOVIDA")
 print(VAR_REMOVIDA)
 
-titulo("6.3 VIF DO MODELO SEM A VARIÁVEL REMOVIDA")
+titulo(f"6.3 VIF DO MODELO SEM A VARIÁVEL {VAR_REMOVIDA}")
 print(vif(modelo_sem))
 # --------------------------------------------------------------------------------
 
-# SELEÇÃO POR AIC (STEPWISE NOS DOIS SENTIDOS, COMO O stepAIC DO R) ---------------
+# SELEÇÃO POR AIC ---------------
 def step_aic(termos_iniciais, termos_todos, criterio="aic"):
     atual = list(termos_iniciais)
     valor = lambda ts: getattr(ajustar(ts), criterio)
@@ -233,17 +228,17 @@ def step_aic(termos_iniciais, termos_todos, criterio="aic"):
             break
     return atual
 
-titulo("7.1 PASSO A PASSO DO STEPWISE (AIC)")
+titulo("7.1 PASSO A PASSO DO STEP-AIC")
 termos_final = step_aic(termos_sem, termos_sem, "aic")
 modelo_final = ajustar(termos_final)
 
 titulo("7.2 RESUMO DO MODELO FINAL")
 print(modelo_final.summary())
 
-titulo("7.3 INTERVALOS DE CONFIANÇA (95%) DOS COEFICIENTES")
+titulo("7.3 INTERVALOS DE CONFIANÇA DOS COEFICIENTES")
 print(modelo_final.conf_int().round(3))
 
-titulo("7.4 STEPWISE POR BIC (PARA COMPARAÇÃO)")
+titulo("7.4 STEP-BIC (COMPARAÇÃO)")
 termos_bic = step_aic(termos_sem, termos_sem, "bic")
 print("Termos escolhidos pelo BIC:", termos_bic)
 
@@ -284,7 +279,7 @@ stats.probplot(res_stud, dist="norm", plot=ax)
 ax.set_title("Normal Q-Q")
 mostrar("13_diagnostico")
 
-titulo("8.2 TESTE DE NORMALIDADE (SHAPIRO-WILK)")
+titulo("8.2 TESTE DE NORMALIDADE")
 print(stats.shapiro(modelo_final.resid))
 
 def envelope(modelo, nsim=99, semente=2024):
